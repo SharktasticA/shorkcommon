@@ -18,7 +18,9 @@
 #include "shorkmenu.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <sys/ioctl.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
@@ -100,73 +102,6 @@ void freeMenu(MenuItem* menu, int size)
     if (!menu) return;
     for (int i = 0; i < size; i++)
         free(menu[i].payload);
-}
-
-/**
- * Gets an integer input from the user.
- * @param prompt Prompt to give the user 
- * @param min Minimum allowed input (set to same as max to disable
- *            validation)
- * @param max Maximum allowed input (set to same as min to disable
- *            validation)
- * @param negativeIfInvalid Flags if function should return -1 if invalid
- *                          input instead of looping
- * @return User's integer input
- */
-int getIntInput(char *prompt, int min, int max, int negativeIfInvalid)
-{
-    if (min > max) min = max;
-    if (max < min) max = min;
-
-    int isValid;
-    char buffer[32];
-    int val;
-
-    do
-    {
-        disableRawMode();
-
-        if (COL_ENABLED)
-        {
-            printf("\033[%s;%sm", COL_FOR_BAR, COL_BAK_BAR);
-            for (int i = 0; i < TERM_SIZE.ws_col; i++) printf(" ");
-            printf("\033[1G");
-        }
-
-        printf("%s", prompt);
-        if (min != max) printf(" (%d-%d)", min, max);
-        printf(": ");
-
-        if (fgets(buffer, sizeof(buffer), stdin) != NULL)
-        {
-            if (sscanf(buffer, "%d", &val) == 1)
-            {
-                if ((min != max) && (val >= min && val <= max))
-                    isValid = 1;
-                else if (min == max)
-                    isValid = 1;
-                else
-                    isValid = 0;
-            }
-            else isValid = 0;
-        }
-        else
-        {
-            int c;
-            while ((c = getchar()) != '\n' && c != EOF);
-            isValid = 0;
-        }
-
-        enableRawMode();
-
-        if (!isValid && negativeIfInvalid)
-            return -1;
-
-    } while (!isValid);
-
-    if (COL_ENABLED) printf("\033[%sm", COL_RESET);
-
-    return val;
 }
 
 /**
@@ -275,7 +210,7 @@ void onSigInt(int sig)
 }
 
 /**
- * A standardised single-byte characater input prompt screen.
+ * A standardised single-byte character input prompt screen.
  * @param title Title text
  * @param text Prompt text
  * @return 1 = yes; 0 = no; -1 = error
@@ -746,6 +681,101 @@ void printMenu(MenuItem *menu, int menuSize, char *msg, int cols,
     // "Fill in" remaining viewport lines
     for (int i = linesPrinted; i < adjustedAvailHeight; i++)
         printf("\n");
+}
+
+/**
+ * A standardised integer input prompt screen.
+ * @param title Title text
+ * @param text Prompt text
+ * @param min Minimum allowed input (set to same as max to disable
+ *            validation)
+ * @param max Maximum allowed input (set to same as min to disable
+ *            validation)
+ * @param negIfInv Flags if function should return -1 if invalid input
+ *                 instead of looping
+ * @return User's integer input; -1 if negIfInv=1 and input invalid
+ */
+int printIntInputScreen(char *title, char *prompt, const int min,
+    const int max, int negIfInv)
+{
+    char buffer[INT_INPUT_MAX_LEN + 1] = "";
+    size_t len = 0;
+    const int validate = (min != max);
+
+    for (;;)
+    {
+        clearScreen();
+        printHeader(title);
+        printf("\n%s\n", prompt);
+        if (validate)
+            printf("Input (%d to %d): %s\n", min, max, buffer);
+        else
+            printf("Input: %s\n", buffer);
+        printFooter("[0-9] Input [Backspace] Delete [Enter] Confirm");
+        fflush(stdout);
+
+        int input = getchar();
+
+        if (input == EOF)
+            return -1;
+
+        // Return = confirm
+        if (input == '\n' || input == '\r')
+        {
+            int bad = 1;
+            long val = 0;
+
+            if (len > 0)
+            {
+                char *end;
+                errno = 0;
+                val = strtol(buffer, &end, 10);
+
+                bad = (end == buffer || *end != '\0' || errno == ERANGE || 
+                    val < INT_MIN || val > INT_MAX ||
+                    (validate && (val < min || val > max)));
+            }
+            if (!bad)
+                return (int)val;
+            if (negIfInv)
+                return -1;
+
+            buffer[0] = '\0';
+            len = 0;
+            continue;
+        }
+
+        // Swallow rest of an escape sequence so it isn't read as separate
+        // characters
+        if (input == 27)
+        {
+            getchar();
+            getchar();
+            continue;
+        }
+
+        // Backspace/delete
+        if (input == 127 || input == 8)
+        {
+            if (len > 0)
+                buffer[--len] = '\0';
+            continue;
+        }
+
+        if (len >= INT_INPUT_MAX_LEN)
+            continue;
+
+        if (input >= '0' && input <= '9')
+        {
+            buffer[len++] = (char)input;
+            buffer[len] = '\0';
+        }
+        else if (input == '-' && len == 0 && (!validate || min < 0))
+        {
+            buffer[len++] = '-';
+            buffer[len] = '\0';
+        }
+    }
 }
 
 /**

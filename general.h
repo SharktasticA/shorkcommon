@@ -36,7 +36,7 @@ typedef struct
 
 
 #define BREAK_CHARS_LEN     9
-#define MAX_CMD_ARGS        8
+#define MAX_CMD_ARGS        64
 #define TASK_COMM_LEN       24
 
 
@@ -54,6 +54,8 @@ int countSubstrs(const char *, const char *);
 int csvAppend(char*, const int, const char*, const int);
 int csvRemove(char*, const char*);
 char *extractFromPoint(char *, int, char);
+int fileAppend(const char*, const char*);
+int fileContains(const char*, const char*);
 int fileExists(const char*);
 char *findErase(const char *, const int, const char *);
 int findProcs(const char* const[]);
@@ -64,6 +66,7 @@ char *getBinDir(void);
 PROCESS getParentProcess(int);
 struct winsize getTerminalSize(void);
 int isFileExecutable(char*, struct dirent*);
+int isModuleLoaded(const char*);
 int isNumeric(const char*, const int);
 int isProgramInstalled(char*, int);
 int iSqrt(int);
@@ -71,6 +74,7 @@ int killProc(const char*);
 void limitLines(char*, const int);
 int loadCSVLine(char*, char *[], int);
 int natCmp(const void*, const void*);
+void pressAnyKey(const char*);
 int procExists(const char*, const int);
 int readFile(const char*, char*, const int);
 int readHexFile(const char*);

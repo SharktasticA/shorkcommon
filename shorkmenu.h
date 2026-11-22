@@ -22,6 +22,7 @@
 
 
 #define DT_EXE              100
+#define INT_INPUT_MAX_LEN   11
 #define MENU_ITEM_ID_LEN    80
 #define MENU_ITEM_NAME_LEN  80
 
@@ -39,15 +40,16 @@ typedef enum
     INVALID
 } NavInput;
 
-typedef struct 
+typedef struct MenuItem MenuItem; 
+struct MenuItem
 {
     char id[MENU_ITEM_ID_LEN];
     char name[MENU_ITEM_NAME_LEN];
     char *payload;
-    void (*action)(void);
+    void (*action)(MenuItem);
     int isVisible;
     int isStatic;
-} MenuItem;
+};
 
 
 
@@ -77,7 +79,6 @@ void clearScreen(void);
 void disableRawMode(void);
 void enableRawMode(void);
 void freeMenu(MenuItem*, int);
-int getIntInput(char*, int, int, int);
 NavInput getNavInput(void);
 void markEntry(char*, const char*, const int);
 void onExit(void);
@@ -86,6 +87,7 @@ int printCharInputScreen(char*, char*);
 void printDir(struct dirent**, int, int, int);
 void printFooter(char*);
 void printHeader(char*);
+int printIntInputScreen(char*, char*, const int, const int, const int);
 void printMenu(MenuItem*, int, char*, int, int, int, int*, int*, int*, int*);
 void printTextScreen(char*, char*, int, int);
 int printYesNoScreen(char*, char*);

@@ -13,6 +13,7 @@
 
 
 
+#include "colours.h"
 #include "general.h"
 #include "shorkmenu.h"
 
@@ -488,6 +489,49 @@ char *extractFromPoint(char *input, int inputSize, char point)
 }
 
 /**
+ * Appends a string to the desired text file.
+ * @param file Absolute path to target file
+ * @param content Content to append to file
+ * @return 0 on success; 1 on failure
+ */
+int fileAppend(const char *file, const char *content)
+{
+    FILE *fStream = fopen(file, "a");
+    if (fStream)
+    {
+        fprintf(fStream, "%s", content);
+        fclose(fStream);
+        return 0;
+    }
+    return 1;
+}
+
+/**
+ * Checks if the given text file contains the given search term.
+ * @param file Absolute path to target file
+ * @param needle Search term to find
+ * @return 1 if found, 0 if not found
+ */
+int fileContains(const char *file, const char *needle)
+{
+    FILE *fStream = fopen(file, "r");
+    if (fStream)
+    {
+        char line[1024];
+        while (fgets(line, 1024, fStream))
+        {
+            if (strstr(line, needle))
+            {
+                fclose(fStream);
+                return 1;
+            }
+        }
+        fclose(fStream);
+    }
+    return 0;
+}
+
+/**
  * Checks if a file exists or not.
  * @param file Full path to file
  * @return 1 if file found; 0 if not or error
@@ -838,6 +882,32 @@ int isFileExecutable(char *currPath, struct dirent *entry)
 }
 
 /**
+ * Checks if the given module name is currently loaded.
+ * @param name Module to check
+ * @return 1 if loaded; 0 if not
+ */
+int isModuleLoaded(const char *name)
+{
+    FILE *fStream = fopen("/proc/modules", "r");
+    if (!fStream) return 0;
+
+    size_t nameLen = strlen(name);
+    char buffer[512];
+    int found = 0;
+    while (fgets(buffer, sizeof(buffer), fStream))
+    {
+        if (strncmp(buffer, name, nameLen) == 0 && buffer[nameLen] == ' ')
+        {
+            found = 1;
+            break;
+        }
+    }
+
+    fclose(fStream);
+    return found;
+}
+
+/**
  * Checks if the given string is entirely numeric.
  * @param str Input string to test
  * @param count Number of characters to test (-1 to test all)
@@ -1106,6 +1176,25 @@ int natCmp(const void *a, const void *b)
 }
 
 /**
+ * Prints "Press any key to continue..." and waits for any user input before
+ * proceeding.
+ * @param col Prompt colour (NULL for no colour)
+ */
+void pressAnyKey(const char *col)
+{
+    if (col) printf("\033[%sm", col);
+    printf("Press any key to continue...");
+    if (col) printf("\033[%sm", COL_FOR_RESET);
+    fflush(stdout);
+
+    if (getchar() == 27)
+    {
+        getchar();
+        getchar();
+    }
+}
+
+/**
  * Checks if a given process name is presently running and via the /proc 
  * filesystem.
  * @param name The process name to find
@@ -1286,6 +1375,11 @@ int runCmd(const char *cmd, ...)
     // execvp needs argv NULL-terminated 
     argv[argc] = NULL;
 
+    // Save terminal mode so it can be restored after a child runs and
+    // potentially alters it
+    struct termios saved;
+    int haveTerm = (tcgetattr(STDIN_FILENO, &saved) == 0);
+
     // Child
     pid_t pid = fork();
     if (pid < 0)
@@ -1302,7 +1396,16 @@ int runCmd(const char *cmd, ...)
 
     // Param
     int status;
-    if (waitpid(pid, &status, 0) < 0)
+    int waitRet = waitpid(pid, &status, 0);
+
+    // Restore terminal mode
+    if (haveTerm)
+    {
+        tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved);
+        printf("\033[?25l");
+    }
+
+    if (waitRet < 0)
         // waitpid() failed
         return -1;
 
