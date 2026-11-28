@@ -213,9 +213,10 @@ void onSigInt(int sig)
  * A standardised single-byte character input prompt screen.
  * @param title Title text
  * @param text Prompt text
+ * @param allowClear Flags if Backspace = clear (no char) is allowed
  * @return 1 = yes; 0 = no; -1 = error
  */
-int printCharInputScreen(char *title, char *prompt)
+int printCharInputScreen(char *title, char *prompt, const int allowClear)
 {
     int input;
 
@@ -224,13 +225,20 @@ int printCharInputScreen(char *title, char *prompt)
         clearScreen();
         printHeader(title);
         printf("\n%s\n", prompt);
-        printFooter("[Any key] Input [Enter] Cancel");
+        if (allowClear)
+            printFooter("[Any key] Input [Backspace] Clear [Enter] Cancel");
+        else
+            printFooter("[Any key] Input [Enter] Cancel");
 
         input = getchar();
 
         // Return = cancel
         if (input == '\n' || input == '\r' || input == EOF)
             return -1;
+
+        // Backspace = empty char
+        if (allowClear && (input == '\b' || input == 127))
+            return '\0';
 
         // Swallow rest of an escape sequence so it isn't read as separate
         // characters
