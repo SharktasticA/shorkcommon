@@ -88,7 +88,9 @@ void printDir(struct dirent**, int, int, int);
 void printFooter(char*);
 void printHeader(char*);
 int printIntInputScreen(char*, char*, const int, const int, const int);
-void printMenu(MenuItem*, int, char*, int, int, int, int*, int*, int*, int*);
+void printMenu(MenuItem*, int, char*, int, int, int, int*, int*, int*,
+    int*);
+char *printStringInputScreen(char*, char*, const char*, const int);
 void printTextScreen(char*, char*, int, int);
 int printYesNoScreen(char*, char*);
 int rowsInCol(int, int, int);

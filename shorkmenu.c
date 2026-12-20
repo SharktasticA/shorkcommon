@@ -212,9 +212,10 @@ void onSigInt(int sig)
 /**
  * A standardised single-byte character input prompt screen.
  * @param title Title text
- * @param text Prompt text
+ * @param prompt Prompt text
  * @param allowClear Flags if Backspace = clear (no char) is allowed
- * @return 1 = yes; 0 = no; -1 = error
+ * @return Character entered; '\0' if allowClear & user pressed backspace;
+ *         -1 if cancelled or EOF
  */
 int printCharInputScreen(char *title, char *prompt, const int allowClear)
 {
@@ -782,6 +783,136 @@ int printIntInputScreen(char *title, char *prompt, const int min,
         {
             buffer[len++] = '-';
             buffer[len] = '\0';
+        }
+    }
+}
+
+/**
+ * A standardised string input prompt screen.
+ * @param title Title text
+ * @param prompt Prompt text
+ * @param initial Starting string (can be NULL to start with empty string)
+ * @param size Max number of characters (output string will be size+1)
+ * @return Heap-allocated string entered; NULL if error or EOF
+ */
+char *printStringInputScreen(char *title, char *prompt, const char *initial,
+    const int size)
+{
+    if (size < 1)
+        return NULL;
+
+    char *buffer = calloc(size + 1, 1);
+    if (!buffer)
+        return NULL;
+
+    int len = 0;
+    // Prefill if we have an initial string
+    if (initial)
+    {
+        len = strlen(initial);
+        if (len > size)
+            len = size;
+        memcpy(buffer, initial, len);
+        buffer[len] = '\0';
+    }
+    int pos = len;
+
+    for (;;)
+    {
+        clearScreen();
+        printHeader(title);
+        printf("\n%s\n", prompt);
+
+        printf("Input (%d/%d): %.*s", len, size, pos, buffer);
+        if (pos < len)
+            printf("\033[7m%c\033[27m%s", buffer[pos], buffer + pos + 1);
+        else
+            printf("\033[7m \033[27m");
+        printf("\n");
+
+        printFooter("[Any key] Input [Arrows] Move [Backspace/Del] Delete "
+            "[Enter] Confirm");
+        fflush(stdout);
+
+        int input = getchar();
+
+        if (input == EOF)
+        {
+            free(buffer);
+            return NULL;
+        }
+
+        // Return = confirm
+        if (input == '\n' || input == '\r')
+            return buffer;
+
+        if (input == 27)
+        {
+            int seq = getchar();
+            if (seq == '[' || seq == 'O')
+            {
+                int code = getchar();
+                // Left
+                if (code == 'D')
+                {
+                    if (pos > 0)
+                        pos--;
+                }
+                // Right
+                else if (code == 'C')
+                {
+                    if (pos < len)
+                        pos++;
+                }
+                // Home
+                else if (code == 'H')
+                    pos = 0;
+                // End
+                else if (code == 'F')
+                    pos = len;
+                else if (code >= '0' && code <= '9')
+                {
+                    if (getchar() == '~')
+                    {
+                        // Home
+                        if (code == '1' || code == '7')
+                            pos = 0;
+                        // End
+                        else if (code == '4' || code == '8')
+                            pos = len;
+                        // Delete
+                        else if (code == '3' && pos < len)
+                        {
+                            memmove(buffer + pos, buffer + pos + 1,
+                                len - pos);
+                            len--;
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+
+        // Backspace/delete
+        if (input == 127 || input == 8)
+        {
+            if (pos > 0)
+            {
+                memmove(buffer + pos - 1, buffer + pos, len - pos + 1);
+                pos--;
+                len--;
+            }
+            continue;
+        }
+
+        if (len >= size)
+            continue;
+
+        if (isprint(input))
+        {
+            memmove(buffer + pos + 1, buffer + pos, len - pos + 1);
+            buffer[pos++] = (char)input;
+            len++;
         }
     }
 }
