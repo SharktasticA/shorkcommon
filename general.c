@@ -856,6 +856,55 @@ PROCESS getParentProcess(int pid)
 }
 
 /**
+ * Constructs an ASCII progress bar. The amount of steps determines the
+ * rough size: visually, the progress bar will appear two characters more
+ * for the '[' and ']'; in reality, the string will also be longer to
+ * accomodate the escape codes and null terminator.
+ * @param steps How many steps should be in the progress bar (>=3)
+ * @param fill Character to use for the filled part
+ * @param plhdr Character to use for the empty part
+ * @param colFill ANSI escape code colour for the filled part
+ * @param colPlhldr ANSI escape code colour for the empty part
+ * @param colReset ANSI escape code to reset colour
+ * @param val Progress value (0-100)
+ * @return String containing the progress bar; NULL if error
+ */
+char *getProgressBar(int steps, char fill, char plhdr, char *colFill,
+    char *colPlhldr, const char *colReset, int val)
+{
+    if (steps < 3)
+        steps = 3;
+
+    // size = bar steps + 3 for [] and null terminator + combined ANSI
+    // escape code lengths
+    int size = steps + 3 + strlen(colFill) + strlen(colPlhldr) +
+        2 * strlen(colReset);
+    char *result = calloc(1, size + 1);
+    if (!result)
+        return NULL;
+
+    val = val < 0 ? 0 : (val > 100 ? 100 : val);
+    int filled = (val * steps + 50) / 100;
+
+    char *p = result;
+    *p++ = '[';
+
+    p = stpcpy(p, colFill);
+    memset(p, fill, filled);
+    p += filled;
+    p = stpcpy(p, colReset);
+
+    p = stpcpy(p, colPlhldr);
+    memset(p, plhdr, steps - filled);
+    p += steps - filled;
+    p = stpcpy(p, colReset);
+
+    *p = ']';
+
+    return result;
+}
+
+/**
  * @return winsize struct containing the current terminal size in columns and rows
  */
 struct winsize getTerminalSize(void)

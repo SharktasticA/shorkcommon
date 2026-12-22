@@ -717,9 +717,9 @@ int printIntInputScreen(char *title, char *prompt, const int min,
         printHeader(title);
         printf("\n%s\n", prompt);
         if (validate)
-            printf("Input (%d to %d): %s\n", min, max, buffer);
+            printf("(%d to %d): %s\n", min, max, buffer);
         else
-            printf("Input: %s\n", buffer);
+            printf("(Any): %s\n", buffer);
         printFooter("[0-9] Input [Backspace] Delete [Enter] Confirm");
         fflush(stdout);
 
@@ -823,7 +823,7 @@ char *printStringInputScreen(char *title, char *prompt, const char *initial,
         printHeader(title);
         printf("\n%s\n", prompt);
 
-        printf("Input (%d/%d): %.*s", len, size, pos, buffer);
+        printf("(%d/%d): %.*s", len, size, pos, buffer);
         if (pos < len)
             printf("\033[7m%c\033[27m%s", buffer[pos], buffer + pos + 1);
         else
