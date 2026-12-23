@@ -20,9 +20,10 @@
 
 
 /**
- * Validates if the given potential accent colour option supplied matches a
- * known colour.
- * @return ANSI escape code for colour; NULL if not found
+ * Validates if the given potential colour name supplied matches a supported
+ * colour, and if so, returns its ANSI escape code.
+ * @return Heap-allocated string with ANSI escape code; NULL if colour name
+ *         was not matched
  */
 char *validateColour(char *input)
 {
